@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>=- UnderGround -=</title>
+    <style>
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background-color: black;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <script>
+        const canvas = document.getElementById("canvas")
+        const ctx = canvas.getContext('2d');
+        let dpr = window.devicePixelRatio || 1;
+        const personagem = {
+            raio: 20,
+            ang: 0,          
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+            rx: 20,          
+            ry: 20,          
+            movendo: false
+        }
+
+        function resizeCanvas() {
+            dpr = window.devicePixelRatio || 1;
+            canvas.style.width = window.innerWidth + "px";
+            canvas.style.height = window.innerHeight + "px";
+            canvas.width = Math.round(window.innerWidth * dpr);
+            canvas.height = Math.round(window.innerHeight * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        const IDLE_MS = 100;
+        let idleTimer = null;
+
+        document.addEventListener("mousemove", (event) => {
+            personagem.movendo = true;
+            clearTimeout(idleTimer);
+
+            const rect = canvas.getBoundingClientRect();
+            mouseX = event.clientX - rect.left;
+            mouseY = event.clientY - rect.top;
+
+            idleTimer = setTimeout(() => {
+                personagem.movendo = false;
+            }, IDLE_MS);
+        });
+        canvas.addEventListener("mouseleave", () => {
+            clearTimeout(idleTimer);
+            personagem.movendo = false;
+        });
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+
+        function normalizeAngleDiff(diff) {
+            diff = (diff + Math.PI) % (2 * Math.PI) - Math.PI;
+            return diff;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+            const posSmoothing = 0.9;
+            const shapeSmoothing = 0.5;
+            const angSmoothing = 0.7;
+
+            personagem.x = lerp(personagem.x, mouseX, posSmoothing);
+            personagem.y = lerp(personagem.y, mouseY, posSmoothing);
+
+            const targetRx = personagem.movendo ? personagem.raio + personagem.raio/2.5 : personagem.raio;
+            const targetRy = personagem.movendo ? personagem.raio - personagem.raio/2.5 : personagem.raio;
+
+            personagem.rx = lerp(personagem.rx, targetRx, shapeSmoothing);
+            personagem.ry = lerp(personagem.ry, targetRy, shapeSmoothing);
+
+            const targetAng = Math.atan2(mouseY - personagem.y, mouseX - personagem.x);
+            let diff = normalizeAngleDiff(targetAng - personagem.ang);
+            personagem.ang += diff * angSmoothing;
+
+
+            const gradiente = ctx.createRadialGradient(personagem.x, personagem.y, personagem.raio/5, personagem.x, personagem.y, personagem.raio + 25);
+            gradiente.addColorStop(0, "rgba(255, 255, 255, 0.01)");
+            gradiente.addColorStop(1, "black");
+            ctx.fillStyle = gradiente;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.closePath();
+
+            
+            ctx.fillStyle = "white";
+            ctx.strokeStyle = "white";
+            ctx.beginPath();
+            ctx.ellipse(personagem.x, personagem.y, personagem.rx, personagem.ry, personagem.ang, 0, Math.PI * 2, false);
+            ctx.fill();
+            ctx.stroke();
+            ctx.closePath();
+        }
+
+        function loop() {
+            draw();
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+
+    </script>
+</body>
+</html>
